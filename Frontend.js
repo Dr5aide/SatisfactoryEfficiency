@@ -17,6 +17,7 @@ var neededResourcesAmounts = [];
 var keepInLineWithFollowingCraftingSteps = false;
 var considerByproductAsInput = true;
 var considerPowerCost = true;
+var showResourceProduction = false;
 var maxCraftingTreeColumn = 0;
 
 function updateUnlockedTiers() {
@@ -39,6 +40,7 @@ function updateVariablesFromInput() {
     amountOfWantedMaterialPerMinute = parseFloat(document.getElementById("wantedMaterialAmount").value) || 0;
     considerByproductAsInput = document.getElementById("considerByproductAsInput").checked;
     considerPowerCost = document.getElementById("considerPowerCost").checked;
+    showResourceProduction = document.getElementById("showResourceProduction").checked;
     //
     var table = document.getElementById("resourceValueTable");
     for (let i = 0; i < availableResources.length; i++) {
@@ -71,6 +73,11 @@ function getCalculationSettings() {
 function fillCraftingTree() {
     var crafting = calculateCrafting(wantedMaterial, amountOfWantedMaterialPerMinute, selectedEfficiencyIndexPerMaterial, getCalculationSettings());
     neededResourcesAmounts = crafting.neededResources;
+    if (!showResourceProduction) {
+        removeResourceProduction(crafting.tree);
+        // Without the extraction steps another chain can be the longest one
+        sortByChainLength(crafting.tree);
+    }
     // clear out
     maxCraftingTreeColumn = 0;
     var table = document.getElementById("craftingTreeTable");
@@ -83,6 +90,11 @@ function fillCraftingTree() {
     }
     //
     fillNeededResourcesTable();
+}
+
+function removeResourceProduction(node) {
+    node.children = node.children.filter(child => !materials[child.materialIndex].isResource);
+    node.children.forEach(removeResourceProduction);
 }
 
 function addRowToCraftingTree(table, numberOfColumns) {
