@@ -6,6 +6,48 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="bootstrap.css">
+  <style>
+    /* Grow with the crafting table, so the banner also covers the part that has to be scrolled to */
+    body {
+      min-width: min-content;
+    }
+
+    #mainRow {
+      margin-right: 0;
+    }
+
+    /* Settings keep their width relative to the window instead of the grown page */
+    #settingsColumn {
+      max-width: 100vw;
+    }
+
+    @media (min-width: 768px) {
+      #settingsColumn {
+        flex-basis: 16.66667vw;
+        max-width: 16.66667vw;
+      }
+    }
+
+    @media (min-width: 992px) {
+      #mainRow {
+        flex-wrap: nowrap;
+      }
+
+      #craftingTreeColumn {
+        min-width: min-content;
+      }
+
+      /* Settings background reaches down to the end of the crafting table */
+      #settingsColumn {
+        display: flex;
+      }
+
+      #settingsColumn>form {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+  </style>
   <script src="MyLibary.js"></script>
   <script src="Calculations.js"></script>
   <script src="Materials.js"></script>
@@ -34,9 +76,9 @@
   <h2 class="p-3 bg-primary text-white text-left">
     Satisfactory Efficiency Calculator
   </h2>
-  <div class="row">
+  <div class="row" id="mainRow">
     <!-- left side -->
-    <div class="col-md-2 float-left">
+    <div class="col-md-2 float-left" id="settingsColumn">
       <!-- Settings -->
       <form class="text-white bg-secondary" onSubmit="return false;">
         <div style="margin-left: 15px; margin-right: 15px; margin-top: -8px; padding-bottom: 10px">
@@ -121,7 +163,7 @@
       </form>
     </div>
     <!-- right side -->
-    <div class="col-lg" style="margin-right: 10px;">
+    <div class="col-lg" id="craftingTreeColumn" style="margin-right: 10px;">
       <!-- Table -->
       <div style="border: 2px; margin-top: 20px">
         <table class="table table-sm table-striped table-bordered table-hover text-white" id="craftingTreeTable">

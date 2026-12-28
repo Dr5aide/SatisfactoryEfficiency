@@ -79,7 +79,7 @@ function fillCraftingTree() {
     //
     var detailsCell = addNodeToCraftingTreeColumn(0, 0, crafting.tree, crafting.rankings);
     if (!crafting.isPossible) {
-        detailsCell.innerHTML += '<b>Not possible with these recipes and this energy source</b>\n';
+        detailsCell.innerHTML += '<b>Not possible with these recipes and this energy source</b><br>';
     }
     //
     fillNeededResourcesTable();
@@ -127,7 +127,7 @@ function addNodeToCraftingTreeColumn(columnIndex, offset, node, rankings) {
     var detailsCell = table.rows[offset + 1].cells[columnIndex];
     if (node.recipeIndex < 0) {
         titleCell.innerHTML = materials[node.materialIndex].name;
-        detailsCell.innerHTML = 'No usable recipe unlocked\n';
+        detailsCell.innerHTML = 'No usable recipe unlocked<br>';
         return detailsCell;
     }
     titleCell.appendChild(createRecipeSelect(node, rankings.get(node.materialIndex)));
@@ -171,12 +171,12 @@ function getCraftingStepDetails(node) {
         }
         return input.isLoop ? text + ' (loop)' : text;
     });
-    var details = '<b>Output</b>: ' + outputs.join(', ') + '\n'
-        + '<b>Input</b>: ' + inputs.join(', ') + '\n'
-        + '<b>Machines</b>: ' + roundTo2Decimals(numberOfMachines) + 'x ' + machine.name + '\n'
-        + '<b>Power</b>: ' + roundTo2Decimals(numberOfMachines * machine.powerConsumption_mw) + 'MW \n';
+    var details = '<b>Output</b>: ' + outputs.join(', ') + '<br>'
+        + '<b>Input</b>: ' + inputs.join(', ') + '<br>'
+        + '<b>Machines</b>: ' + roundTo2Decimals(numberOfMachines) + 'x ' + machine.name + '<br>'
+        + '<b>Power</b>: ' + roundTo2Decimals(numberOfMachines * machine.powerConsumption_mw) + 'MW<br>';
     if (!node.isPossible) {
-        details += '<b>This loop consumes everything it produces</b>\n';
+        details += '<b>This loop consumes everything it produces</b><br>';
     }
     return details;
 }
