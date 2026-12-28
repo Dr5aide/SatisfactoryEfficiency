@@ -145,11 +145,11 @@ const energySources =
         {
             name: "Nuclear (Ficsonium Fuel Rod)",
             tier: 9,
-            output: [getMaterialIndexByName("MJ of Power"), getMaterialIndexByName("Plutonium Waste")],
-            outputQuantity: [150000, 10],
-            input: [getMaterialIndexByName("Plutonium Fuel Rod"), getMaterialIndexByName("Water")],
-            inputQuantity: [1, 2400],
+            output: [getMaterialIndexByName("MJ of Power")],
+            outputQuantity: [150000],
+            input: [getMaterialIndexByName("Ficsonium Fuel Rod"), getMaterialIndexByName("Water")],
+            inputQuantity: [1, 240],
             machine: getMachineIndexbyName("Nuclear Power Plant"),
-            burnTime: 600
+            burnTime: 60
         },
     ]

@@ -14,9 +14,6 @@ var resourceValues = getDefaultResourceValue();
 var availableResources = getAvailableResourceIndeces();
 var neededResourcesAmounts = [];
 //
-var selectedDefaultRecipeEfficiencyLevel = 1;
-const selectableDefaultRecipeEfficiencies = [1, 2, 3];
-//
 var keepInLineWithFollowingCraftingSteps = false;
 var considerByproductAsInput = false;
 var considerPowerCost = true;
@@ -25,7 +22,7 @@ var maxCraftingTreeColumn = 0;
 function updateUnlockedTiers() {
     unlockedTiers = parseInt(document.getElementById("unlockedTiers").value);
     // since more crafting recipes may have been unlocked selectedEfficiencyIndexPerMaterial would be desynched
-    selectedEfficiencyIndexPerMaterial = [];
+    selectedEfficiencyIndexPerMaterial = new Map();
     selectableProducts = getAvailableProductsIndeces();
     selectableEnergySourceIndeces = getAvailableEnergySourceIndeces();
     selectableEnergySourceNames = getAvailableEnergySourceNames();
@@ -36,114 +33,70 @@ function updateUnlockedTiers() {
     updateVariablesFromInput();
 }
 
-function updateEnergySource() {
-    selectedEnergySourceIndex = parseInt(document.getElementById("energySource").value);
-    resourceCostArrayPerMegawattSecondCache = [];
-    //
-    updateVariablesFromInput();
-}
-
 function updateVariablesFromInput() {
-    console.log('Updating Input');
+    selectedEnergySourceIndex = parseInt(document.getElementById("energySource").value);
     wantedMaterial = parseInt(document.getElementById("wantedMaterial").value);
-    amountOfWantedMaterialPerMinute = parseInt(document.getElementById("wantedMaterialAmount").value);
+    amountOfWantedMaterialPerMinute = parseFloat(document.getElementById("wantedMaterialAmount").value) || 0;
     considerByproductAsInput = document.getElementById("considerByproductAsInput").checked;
     considerPowerCost = document.getElementById("considerPowerCost").checked;
-    console.log(considerByproductAsInput);
     //
     var table = document.getElementById("resourceValueTable");
     for (let i = 0; i < availableResources.length; i++) {
-        iResourceIndex = getMaterialIndexByName(table.rows[i].cells[0].innerHTML);
-        iResourceValue = table.rows[i].cells[1].children[0].value;
         resourceValues[i] = {
-            materialIndex: iResourceIndex,
-            value: iResourceValue
+            materialIndex: availableResources[i],
+            value: parseFloat(table.rows[i].cells[1].children[0].value) || 0
         }
     }
     //
     fillCraftingTree();
 }
 
-var selectedEfficiencyIndexPerMaterial = [];
-function getEfficiencyIndexPerMaterial(materialIndex) {
-    for (let i = 0; i < selectedEfficiencyIndexPerMaterial.length; i++) {
-        if (selectedEfficiencyIndexPerMaterial[i].materialIndex == materialIndex) {
-            return selectedEfficiencyIndexPerMaterial[i].efficiencyIndex;
-        }
-    }
-    return 0;
-}
+// Chosen position in the recipe ranking per material, the cheapest recipe (0) is used by default
+var selectedEfficiencyIndexPerMaterial = new Map();
 function updateSelectedEfficiencyIndexFor(materialIndex, selectElement) {
-    var materialIndexAlreadyAdded = false;
-    for (let i = 0; i < selectedEfficiencyIndexPerMaterial.length; i++) {
-        if (selectedEfficiencyIndexPerMaterial[i].materialIndex == materialIndex) {
-            selectedEfficiencyIndexPerMaterial[i].efficiencyIndex = parseInt(selectElement.value);
-            materialIndexAlreadyAdded = true;
-        }
-    }
-    //
-    if (!materialIndexAlreadyAdded) {
-        selectedEfficiencyIndexPerMaterial.push({
-            materialIndex: materialIndex,
-            efficiencyIndex: parseInt(selectElement.value)
-        });
-    }
-    //
-    fillCraftingTree()
+    selectedEfficiencyIndexPerMaterial.set(materialIndex, parseInt(selectElement.value));
+    fillCraftingTree();
+}
+
+function getCalculationSettings() {
+    return {
+        unlockedTiers: unlockedTiers,
+        energySourceIndex: selectedEnergySourceIndex,
+        considerPowerCost: considerPowerCost,
+        considerByproducts: considerByproductAsInput,
+        resourceValues: resourceValues
+    };
 }
 
 function fillCraftingTree() {
-    // clear cache
-    currentRecipeCallStackSize = 0;
-    highestRecipeCallStack = 0;
-    recipeCacheForMaterial = [];
-    neededResourcesAmounts = [];
-    maxCraftingTreeColumn = 0;
+    var crafting = calculateCrafting(wantedMaterial, amountOfWantedMaterialPerMinute, selectedEfficiencyIndexPerMaterial, getCalculationSettings());
+    neededResourcesAmounts = crafting.neededResources;
     // clear out
+    maxCraftingTreeColumn = 0;
     var table = document.getElementById("craftingTreeTable");
     table.innerHTML = '';
-    // calculate once to fill cache
-    calculateResourceCostPerMaterial({ materialIndexToCalc: wantedMaterial, calculatePowerCost: true, addToEnergyRecipeStack: false, materialQuantityToCalc: amountOfWantedMaterialPerMinute });
-    // filling the crafting table needs offset to check for secondary circular reference up to the first stack entry
-    currentRecipeCallStackSize++;
+    addRowToCraftingTree(table, getTreeDepth(crafting.tree));
     //
-    let row = table.insertRow();
-    for (let i = 0; i <= highestRecipeCallStack; i++) {
-        let cell = row.insertCell(i);
+    var detailsCell = addNodeToCraftingTreeColumn(0, 0, crafting.tree, crafting.rankings);
+    if (!crafting.isPossible) {
+        detailsCell.innerHTML += '<b>Not possible with these recipes and this energy source</b>\n';
     }
-    //
-    recipeStack = [];
-    addMaterialToCraftingTreeColumn(0, 0, wantedMaterial, amountOfWantedMaterialPerMinute)
     //
     fillNeededResourcesTable();
-    //
-    //console.log('RecipeLog:');
-    //console.log(recipeLog);
-    console.log('RecipeCache:');
-    console.log(recipeCacheForMaterial);
 }
 
-function addMaterialToCraftingTreeColumn(columnIndex, offset, materialIndexToCraft, amountPerMinute) {
-    // If the requested material is a ressource no crafting recipe is needed
-    if (materials[materialIndexToCraft].isResource) {
-        var resourceQuantityToAdd = [{
-            name: materials[materialIndexToCraft].name,
-            materialIndex: materialIndexToCraft,
-            quantity: amountPerMinute
-        }]
-        neededResourcesAmounts = addCosts(neededResourcesAmounts, resourceQuantityToAdd);
-        return;
+function addRowToCraftingTree(table, numberOfColumns) {
+    let row = table.insertRow();
+    for (let i = 0; i < numberOfColumns; i++) {
+        row.insertCell(i);
     }
-    // Check, if there is is a column to fill (To keep it from breaking)
-    var table = document.getElementById("craftingTreeTable");
-    if (!table.rows[0].cells[columnIndex]) {
-        return;
-    }
-    // Save maxCraftingTableColumn
-    if (maxCraftingTreeColumn < columnIndex) {
-        maxCraftingTreeColumn = columnIndex;
-    }
-    // Calculate needed Offset
+}
+
+function roundTo2Decimals(number) {
+    return Math.round(number * 100) / 100;
+}
+
+function findCraftingTreeOffset(table, columnIndex, offset) {
     for (let i = offset; i < table.rows.length; i++) {
         // Dont override other cells in the same column
         if (table.rows[i].cells[columnIndex].innerHTML) {
@@ -159,157 +112,73 @@ function addMaterialToCraftingTreeColumn(columnIndex, offset, materialIndexToCra
             }
         }
     }
-    // get Recipe from Cache
-    var recipeCacheObject;
-    recipeCacheObject = lookUpRecipeCacheObjectForMaterialNumber(materialIndexToCraft, true); //dontAcceptCircularReferenceRecipes <- true
-    //Fallback
-    if (recipeCacheObject == -1) {
-        recipeCacheObject = lookUpRecipeCacheObjectForMaterialNumber(materialIndexToCraft, false); //dontAcceptCircularReferenceRecipes <- false
+    return offset;
+}
+
+// Adds a crafting step and all steps before it. Returns the cell with the details of the step
+function addNodeToCraftingTreeColumn(columnIndex, offset, node, rankings) {
+    var table = document.getElementById("craftingTreeTable");
+    maxCraftingTreeColumn = Math.max(maxCraftingTreeColumn, columnIndex);
+    offset = findCraftingTreeOffset(table, columnIndex, offset);
+    while (table.rows.length <= offset + 1) {
+        addRowToCraftingTree(table, table.rows[0].cells.length);
     }
-    // Second Fallback
-    if (recipeCacheObject == -1) {
-        var temporaryCraftingRecipeStack = craftingRecipeStack;
-        craftingRecipeStack = [];
-        var temporaryCurrentRecipeCallStackSize = currentRecipeCallStackSize;
-        currentRecipeCallStackSize = 0;
-        //
-        calculateResourceCostPerMaterial({ materialIndexToCalc: materialIndexToCraft, calculatePowerCost: true, addToEnergyRecipeStack: false, materialQuantityToCalc: amountPerMinute })
-        recipeCacheObject = lookUpRecipeCacheObjectForMaterialNumber(materialIndexToCraft, true);
-        if (recipeCacheObject == -1) {
-            recipeCacheObject = lookUpRecipeCacheObjectForMaterialNumber(materialIndexToCraft, false); //dontAcceptCircularReferenceRecipes <- false
-        }
-        //
-        craftingRecipeStack = temporaryCraftingRecipeStack;
-        currentRecipeCallStackSize = temporaryCurrentRecipeCallStackSize;
-    }
-    //
-    var recipeIndexArray = recipeCacheObject.recipeIndeces;
-    var recipeValueCostArray = recipeCacheObject.valueCost;
-    var recipeIndex = recipeIndexArray[getEfficiencyIndexPerMaterial(materialIndexToCraft)];
-    var recipe = recipes[recipeIndex];
-    //
-    var craftsPerMinute;
-    for (let i = 0; i < recipe.output.length; i++) {
-        if (recipe.output[i] == materialIndexToCraft) {
-            craftsPerMinute = amountPerMinute / recipe.outputQuantity[i];
-        }
-    }
-    // go back if crafting is broken
-    if (craftsPerMinute < 0) {
-        return;
-    }
-    //
-    if (!table.rows[offset]) {
-        for (let j = 0; j < 3; j++) {
-            let row = table.insertRow();
-            for (let k = 0; k <= highestRecipeCallStack; k++) {
-                row.insertCell(k);
-            }
-        }
-    }
-    // Title
     var titleCell = table.rows[offset].cells[columnIndex];
-    //
+    var detailsCell = table.rows[offset + 1].cells[columnIndex];
+    if (node.recipeIndex < 0) {
+        titleCell.innerHTML = materials[node.materialIndex].name;
+        detailsCell.innerHTML = 'No usable recipe unlocked\n';
+        return detailsCell;
+    }
+    titleCell.appendChild(createRecipeSelect(node, rankings.get(node.materialIndex)));
+    detailsCell.innerHTML = getCraftingStepDetails(node);
+    node.children.forEach(child =>
+        addNodeToCraftingTreeColumn(columnIndex + 1, keepInLineWithFollowingCraftingSteps ? offset : 0, child, rankings));
+    return detailsCell;
+}
+
+function createRecipeSelect(node, ranking) {
     var selectElement = document.createElement("select");
-    selectElement.type = "number";
-    selectElement.class = "form-control";
-    //
-    titleCell.appendChild(selectElement);
-    // populate new options
-    for (let i = 0; i < recipeIndexArray.length; i++) {
+    for (let i = 0; i < ranking.length; i++) {
         var option = document.createElement("option");
         option.value = i;
-        var valueCost = Math.round(recipeValueCostArray[i] * 100) / 100;
-        var relativeValueEfficiency = Math.round(recipeValueCostArray[0] / recipeValueCostArray[i] * 1000) / 10;
-        option.text = recipes[recipeIndexArray[i]].name + " (" + valueCost + " | " + relativeValueEfficiency + "%)";
-        // then append it to the select element
+        option.text = recipes[ranking[i].recipeIndex].name + " (" + getValueCostText(ranking[i].valueCost, ranking[0].valueCost) + ")";
         selectElement.appendChild(option);
     }
-    //
-    selectElement.value = getEfficiencyIndexPerMaterial(materialIndexToCraft);
-    selectElement.onchange = function () { updateSelectedEfficiencyIndexFor(materialIndexToCraft, selectElement); };
-    //
-    // Output
-    var outputAmount = 0;
-    var detailsAboutCraftingStep = '<b>Output</b>: ';
-    for (let j = 0; j < recipe.output.length; j++) {
-        outputAmount = Math.round(recipe.outputQuantity[j] * craftsPerMinute * 100) / 100;
-        detailsAboutCraftingStep = detailsAboutCraftingStep + outputAmount + '/min ' + materials[recipe.output[j]].name + ', ';
+    selectElement.value = ranking.findIndex(entry => entry.recipeIndex === node.recipeIndex);
+    selectElement.onchange = function () { updateSelectedEfficiencyIndexFor(node.materialIndex, selectElement); };
+    return selectElement;
+}
+
+function getValueCostText(valueCost, lowestValueCost) {
+    if (valueCost === Infinity) {
+        return "not possible";
     }
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '\n';
-    // Input
-    // check for circular reference
-    var circularReferenceDetected = false;
-    var excessOutputNextRecipeCircularReference = [];
-    var excessInputNextRecipeCircularReference = [];
-    /////////////// (Copy from Calculation.js)
-    // One of error compared to Calculation.js
-    currentRecipeCallStackSize--;
-    //
-    var detectedCircularReference;
-    detectedCircularReference = checkForCircularReference({ materialIndexToCalc: materialIndexToCraft, addToEnergyRecipeStack: false, materialQuantityToCalc: outputAmount });
-    circularReferenceDetected = detectedCircularReference.recipeStackDistance + 1;
-    excessOutputNextRecipeCircularReference = detectedCircularReference.excessOutputNextRecipeCircularReference;
-    excessInputNextRecipeCircularReference = detectedCircularReference.excessInputNextRecipeCircularReference;
-    // One of error compared to Calculation.js
-    currentRecipeCallStackSize++;
-    //
-    ///////////////
-    //Fallback if check for circular reference breaks apart
-    if (excessInputNextRecipeCircularReference.length == 0) {
-        excessInputNextRecipeCircularReference = [];
-    }
-    if (excessOutputNextRecipeCircularReference.length == 0) {
-        excessOutputNextRecipeCircularReference = [];
-    }
-    // Excess "NextInput" handling
-    for (let i = 0; i < excessInputNextRecipeCircularReference.length; i++) {
-        if (excessInputNextRecipeCircularReference[i].materialIndex == materialIndexToCraft) {
-            if (0 == (recipes[recipeIndex].outputQuantity - excessInputNextRecipeCircularReference[i].quantity)) {
-                titleCell.innerHTML = "";
-                return;
-            }
+    var relativeValueEfficiency = valueCost > 0 ? Math.round(lowestValueCost / valueCost * 1000) / 10 : 100;
+    return roundTo2Decimals(valueCost) + " | " + relativeValueEfficiency + "%";
+}
+
+function getCraftingStepDetails(node) {
+    var recipe = recipes[node.recipeIndex];
+    var machine = machines[recipe.machine];
+    var numberOfMachines = node.craftsPerMinute * recipe.craftingTime_s / 60;
+    var outputs = recipe.output.map((materialIndex, i) =>
+        roundTo2Decimals(recipe.outputQuantity[i] * node.craftsPerMinute) + '/min ' + materials[materialIndex].name);
+    var inputs = node.inputs.map(input => {
+        var text = roundTo2Decimals(input.quantity) + '/min ' + materials[input.materialIndex].name;
+        if (input.byproductQuantity > calculationTolerance * input.quantity) {
+            text += ' (' + roundTo2Decimals(input.byproductQuantity) + ' from byproducts)';
         }
+        return input.isLoop ? text + ' (loop)' : text;
+    });
+    var details = '<b>Output</b>: ' + outputs.join(', ') + '\n'
+        + '<b>Input</b>: ' + inputs.join(', ') + '\n'
+        + '<b>Machines</b>: ' + roundTo2Decimals(numberOfMachines) + 'x ' + machine.name + '\n'
+        + '<b>Power</b>: ' + roundTo2Decimals(numberOfMachines * machine.powerConsumption_mw) + 'MW \n';
+    if (!node.isPossible) {
+        details += '<b>This loop consumes everything it produces</b>\n';
     }
-    // Excess NextOutput handling
-    var costPerRecipe = calculateCostPerRecipe(recipeIndex, excessOutputNextRecipeCircularReference);
-    //
-    addRecipeIndexToRecipeStack(recipeIndex, false, outputAmount, materialIndexToCraft); //addToEnergyRecipeStack <= false, materialQuantityToCalc <= outputAmount
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '<b>Input</b>: ';
-    for (let j = 0; j < costPerRecipe.length; j++) {
-        var jAmountPerMinute = Math.round(costPerRecipe[j].quantity * craftsPerMinute * 100) / 100;
-        detailsAboutCraftingStep = detailsAboutCraftingStep + jAmountPerMinute + '/min ' + materials[costPerRecipe[j].materialIndex].name + ', ';
-        // increment currentRecipeCallStackSize
-        currentRecipeCallStackSize++;
-        if (keepInLineWithFollowingCraftingSteps) {
-            addMaterialToCraftingTreeColumn(columnIndex + 1, offset, costPerRecipe[j].materialIndex, jAmountPerMinute);
-        }
-        else {
-            addMaterialToCraftingTreeColumn(columnIndex + 1, 0, costPerRecipe[j].materialIndex, jAmountPerMinute);
-        }
-        // decrement currentRecipeCallStackSize
-        currentRecipeCallStackSize--;
-    }
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '\n';
-    // Machines
-    var numberOfMachines = Math.round(craftsPerMinute / (60 / recipe.craftingTime_s) * 100) / 100;
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '<b>Machines</b>: ';
-    detailsAboutCraftingStep = detailsAboutCraftingStep + numberOfMachines + 'x ' + machines[recipe.machine].name;
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '\n';
-    // Power
-    var power_mw = Math.round(numberOfMachines * machines[recipe.machine].powerConsumption_mw * 100) / 100;
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '<b>Power</b>: ';
-    detailsAboutCraftingStep = detailsAboutCraftingStep + power_mw + 'MW ';
-    detailsAboutCraftingStep = detailsAboutCraftingStep + '\n';
-    //
-    let row;
-    if (!table.rows[offset + 1]) {
-        row = table.insertRow();
-        for (let k = 0; k <= highestRecipeCallStack; k++) {
-            row.insertCell(k);
-        }
-    }
-    table.rows[offset + 1].cells[columnIndex].innerHTML = detailsAboutCraftingStep;
+    return details;
 }
 
 function instantiateElements() {
@@ -353,10 +222,9 @@ function loadSelectOptions() {
 }
 
 function loadPreSets() {
-    if (unlockedTiers > 2) {
-        var selectElement = document.getElementById('energySource');
-        selectElement.value = "2";
-    }
+    // Keep the energy source if it is still unlocked, else use coal or the first one
+    var energySourceToSelect = [selectedEnergySourceIndex, 2].find(index => selectableEnergySourceIndeces.includes(index));
+    document.getElementById('energySource').value = energySourceToSelect ?? selectableEnergySourceIndeces[0];
     for (let i = 0; i < selectableProducts.length; i++) {
         if (selectableProducts[i] == wantedMaterial) {
             var wantedMaterialSelect = document.getElementById('wantedMaterial');
@@ -402,16 +270,6 @@ function getDefaultResourceValue() {
         );
     }
     return resourceValueArray;
-}
-
-function getResourceValueForResourceIndex(wantedMaterialIndex) {
-    for (let i = 0; i < resourceValues.length; i++) {
-        if (resourceValues[i].materialIndex == wantedMaterialIndex) {
-            return resourceValues[i].value;
-        }
-    }
-    //Fallback
-    return 0;
 }
 
 function instantiateNeededResourcesTable() {

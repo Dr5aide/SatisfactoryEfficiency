@@ -277,12 +277,6 @@ const materials =
             ficsitCouponValue: 0
         },
         {
-            name: "Heavy Oil Residue",
-            tier: 5,
-            isResource: false,
-            ficsitCouponValue: 0
-        },
-        {
             name: "Nitric Acid",
             tier: 8,
             isResource: false,
@@ -542,12 +536,6 @@ const materials =
             ficsitCouponValue: 99576
         },
         {
-            name: "Quantum Computer",
-            tier: 9,
-            isResource: false,
-            ficsitCouponValue: 0
-        },
-        {
             name: "Radio Control Unit",
             tier: 7,
             isResource: false,
@@ -709,12 +697,6 @@ const materials =
             tier: 0,
             isResource: false,
             ficsitCouponValue: 12
-        },
-        {
-            name: "Compacted Coal",
-            tier: 2,
-            isResource: false,
-            ficsitCouponValue: 0
         },
         {
             name: "Packaged Oil",
@@ -1056,16 +1038,5 @@ const materials =
             tier: 9,
             isResource: false,
             ficsitCouponValue: 597652
-        },
-        // Not a Resource
-        {
-            name: "NaR",
-            tier: 0,
-            isResource: true,
-            ficsitCouponValue: 0,
-            megaJouleToExtract: 0,
-            //Dummy
-            relativeNodeAmount: 1,
-            relativeNeed: 100000//Number.POSITIVE_INFINITY
         }
     ]

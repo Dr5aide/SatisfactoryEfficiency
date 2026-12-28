@@ -2624,11 +2624,11 @@ const recipes =
 			name: "Plutonium Fuel Rod Power",
 			tier: 8,
 			output: [getMaterialIndexByName("Plutonium Waste"), getMaterialIndexByName("MJ of Power")],
-			outputQuantity: [10, 1800000],
+			outputQuantity: [10, 1500000],
 			input: [getMaterialIndexByName("Plutonium Fuel Rod"), getMaterialIndexByName("Water")],
-			inputQuantity: [1, 2880],
+			inputQuantity: [1, 2400],
 			machine: getMachineIndexbyName("Nuclear Power Plant"),
-			craftingTime_s: 720,
+			craftingTime_s: 600,
 			secondaryOutputAllowed: true
 		},
 		// Special
@@ -2667,13 +2667,13 @@ const recipes =
 		},
 		{
 			name: "Synthetic Power Shard",
-			tier: 0,
+			tier: 9,
 			output: [getMaterialIndexByName("Power Shard"), getMaterialIndexByName("Dark Matter Residue")],
 			outputQuantity: [1, 12],
 			input: [getMaterialIndexByName("Time Crystal"), getMaterialIndexByName("Dark Matter Crystal"), getMaterialIndexByName("Quartz Crystal"), getMaterialIndexByName("Excited Photonic Matter")],
 			inputQuantity: [2, 2, 12, 12],
-			machine: getMachineIndexbyName("Constructor"),
-			craftingTime_s: 24,
+			machine: getMachineIndexbyName("Quantum Encoder"),
+			craftingTime_s: 12,
 			secondaryOutputAllowed: true
 		},
 		{
