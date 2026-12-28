@@ -21,6 +21,11 @@
       max-width: 100vw;
     }
 
+    /* Crafting step under the mouse and all steps that are needed for it */
+    #craftingTreeTable .highlighted-step {
+      color: var(--orange);
+    }
+
     @media (min-width: 768px) {
       #settingsColumn {
         flex-basis: 16.66667vw;
@@ -166,7 +171,7 @@
     <div class="col-lg" id="craftingTreeColumn" style="margin-right: 10px;">
       <!-- Table -->
       <div style="border: 2px; margin-top: 28px">
-        <table class="table table-sm table-striped table-bordered table-hover text-white" id="craftingTreeTable">
+        <table class="table table-sm table-striped table-bordered text-white" id="craftingTreeTable">
           <tbody id="tableContent" class="table-group-divider"></tbody>
         </table>
       </div>

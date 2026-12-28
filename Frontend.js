@@ -77,7 +77,7 @@ function fillCraftingTree() {
     table.innerHTML = '';
     addRowToCraftingTree(table, getTreeDepth(crafting.tree));
     //
-    var detailsCell = addNodeToCraftingTreeColumn(0, 0, crafting.tree, crafting.rankings);
+    var [, detailsCell] = addNodeToCraftingTreeColumn(0, 0, crafting.tree, crafting.rankings);
     if (!crafting.isPossible) {
         detailsCell.innerHTML += '<b>Not possible with these recipes and this energy source</b><br>';
     }
@@ -115,7 +115,16 @@ function findCraftingTreeOffset(table, columnIndex, offset) {
     return offset;
 }
 
-// Adds a crafting step and all steps before it. Returns the cell with the details of the step
+// Highlights the crafting step under the mouse together with all steps that are needed for it
+function addHighlightOnHover(stepCells, cellsToHighlight) {
+    stepCells.forEach(cell => {
+        cell.onmouseenter = () => cellsToHighlight.forEach(element => element.classList.add("highlighted-step"));
+        cell.onmouseleave = () => cellsToHighlight.forEach(element => element.classList.remove("highlighted-step"));
+    });
+}
+
+// Adds a crafting step and all steps before it.
+// Returns all added cells, beginning with the title and the details of the step itself
 function addNodeToCraftingTreeColumn(columnIndex, offset, node, rankings) {
     var table = document.getElementById("craftingTreeTable");
     maxCraftingTreeColumn = Math.max(maxCraftingTreeColumn, columnIndex);
@@ -125,16 +134,18 @@ function addNodeToCraftingTreeColumn(columnIndex, offset, node, rankings) {
     }
     var titleCell = table.rows[offset].cells[columnIndex];
     var detailsCell = table.rows[offset + 1].cells[columnIndex];
+    var cells = [titleCell, detailsCell];
+    addHighlightOnHover([titleCell, detailsCell], cells);
     if (node.recipeIndex < 0) {
         titleCell.innerHTML = materials[node.materialIndex].name;
         detailsCell.innerHTML = 'No usable recipe unlocked<br>';
-        return detailsCell;
+        return cells;
     }
     titleCell.appendChild(createRecipeSelect(node, rankings.get(node.materialIndex)));
     detailsCell.innerHTML = getCraftingStepDetails(node);
     node.children.forEach(child =>
-        addNodeToCraftingTreeColumn(columnIndex + 1, keepInLineWithFollowingCraftingSteps ? offset : 0, child, rankings));
-    return detailsCell;
+        cells.push(...addNodeToCraftingTreeColumn(columnIndex + 1, keepInLineWithFollowingCraftingSteps ? offset : 0, child, rankings)));
+    return cells;
 }
 
 function createRecipeSelect(node, ranking) {
