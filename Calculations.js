@@ -23,7 +23,8 @@ const initialPowerValue = 1e6; // per megajoule, only has to be higher than ever
 
 // ---------------------------------------------------------------------------------------------
 // Steps: common format for crafting recipes, energy sources and resource extraction
-// { recipeIndex, inputs: [{ materialIndex, quantity }], outputs: [{ materialIndex, quantity }] }
+// { recipeIndex, inputs: [{ materialIndex, quantity }], outputs: [{ materialIndex, quantity }], nodeUsage }
+// nodeUsage: only for resources, how much of a node is used up compared to the most productive machine (1)
 // ---------------------------------------------------------------------------------------------
 
 function toQuantities(materialIndeces, quantities) {
@@ -44,7 +45,7 @@ function createStep(recipeIndex, inputs, outputs, megaJoule, settings) {
     if (settings.considerPowerCost && megaJoule > 0) {
         inputs.push({ materialIndex: powerMaterialIndex, quantity: megaJoule });
     }
-    return { recipeIndex: recipeIndex, inputs: inputs, outputs: outputs };
+    return { recipeIndex: recipeIndex, inputs: inputs, outputs: outputs, nodeUsage: 1 };
 }
 
 function createRecipeStep(recipeIndex, settings) {
@@ -53,9 +54,13 @@ function createRecipeStep(recipeIndex, settings) {
         toQuantities(recipe.output, recipe.outputQuantity), calculatePowerUsagePerRecipe(recipe), settings);
 }
 
-function createExtractionStep(materialIndex, settings) {
-    return createStep(-1, [], [{ materialIndex: materialIndex, quantity: 1 }],
-        materials[materialIndex].megaJouleToExtract, settings);
+// Resources without any extraction recipe are gathered by hand
+function createGatheringStep(materialIndex, settings) {
+    return createStep(-1, [], [{ materialIndex: materialIndex, quantity: 1 }], 0, settings);
+}
+
+function isExtractionRecipeFor(materialIndex, recipe) {
+    return recipe.input.length === 0 && recipe.output[0] === materialIndex;
 }
 
 function createEnergyStep(settings) {
@@ -77,6 +82,22 @@ function getRecipeStepsFor(materialIndex, settings) {
     return steps;
 }
 
+// All unlocked ways to extract a resource. Other recipes (e.g. unpackaging) don't create new resources
+function getExtractionStepsFor(materialIndex, settings) {
+    if (!recipes.some(recipe => isExtractionRecipeFor(materialIndex, recipe))) {
+        return [createGatheringStep(materialIndex, settings)];
+    }
+    var productivity = recipe => recipe.outputQuantity[0] / recipe.craftingTime_s;
+    var unlocked = recipes.filter(recipe => isExtractionRecipeFor(materialIndex, recipe) && recipe.tier <= settings.unlockedTiers);
+    return unlocked.map(recipe => {
+        var highestProductivity = Math.max(...unlocked.filter(other => other.nodeType === recipe.nodeType).map(productivity));
+        var step = createRecipeStep(recipes.indexOf(recipe), settings);
+        // Half the resources from the same node make each of them twice as valuable
+        step.nodeUsage = highestProductivity / productivity(recipe);
+        return step;
+    });
+}
+
 // All ways to get a material, for every material that could be needed for the wanted one
 function collectCandidates(wantedMaterialIndex, settings) {
     var candidates = new Map();
@@ -91,7 +112,7 @@ function collectCandidates(wantedMaterialIndex, settings) {
             steps = [createEnergyStep(settings)];
         }
         else if (materials[materialIndex].isResource) {
-            steps = [createExtractionStep(materialIndex, settings)];
+            steps = getExtractionStepsFor(materialIndex, settings);
         }
         else {
             steps = getRecipeStepsFor(materialIndex, settings);
@@ -245,8 +266,9 @@ function getValueOfResource(materialIndex, settings) {
     return entry ? entry.value : 0;
 }
 
-function getValueOfResources(costs, settings) {
-    return costs.reduce((sum, cost) => sum + cost.quantity * getValueOfResource(cost.materialIndex, settings), 0);
+function getValueOfProduction(production, plan, settings) {
+    return getResourceCosts(production).reduce((sum, cost) => sum
+        + cost.quantity * getValueOfResource(cost.materialIndex, settings) * plan.get(cost.materialIndex).nodeUsage, 0);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -272,10 +294,10 @@ function findCheapestPlanWithoutByproducts(candidates, settings) {
     for (let round = 0; changed && round < 1000; round++) {
         changed = false;
         candidates.forEach((steps, materialIndex) => {
-            var baseValue = materials[materialIndex].isResource ? getValueOfResource(materialIndex, settings) : 0;
+            var resourceValue = materials[materialIndex].isResource ? getValueOfResource(materialIndex, settings) : 0;
             steps.forEach(step => {
                 var inputValue = step.inputs.reduce((sum, input) => sum + input.quantity * valueOf(input.materialIndex), 0);
-                var value = baseValue + inputValue / getQuantityOf(step.outputs, materialIndex);
+                var value = resourceValue * step.nodeUsage + inputValue / getQuantityOf(step.outputs, materialIndex);
                 if (isCheaper(value, valueOf(materialIndex))) {
                     values.set(materialIndex, value);
                     plan.set(materialIndex, step);
@@ -289,12 +311,13 @@ function findCheapestPlanWithoutByproducts(candidates, settings) {
 
 function rankSteps(materialIndex, steps, plan, settings) {
     var ranking = steps.map(step => {
-        var production = calculateProduction(materialIndex, new Map(plan).set(materialIndex, step), settings);
+        var planWithStep = new Map(plan).set(materialIndex, step);
+        var production = calculateProduction(materialIndex, planWithStep, settings);
         return {
             recipeIndex: step.recipeIndex,
             step: step,
             // Infinity: not possible with the unlocked recipes
-            valueCost: production ? getValueOfResources(getResourceCosts(production), settings) : Infinity
+            valueCost: production ? getValueOfProduction(production, planWithStep, settings) : Infinity
         };
     });
     return ranking.sort((a, b) => a.valueCost === b.valueCost ? 0 : a.valueCost - b.valueCost);
@@ -313,7 +336,7 @@ function rankRecipes(wantedMaterialIndex, settings) {
     for (let round = 0; changed && round < 20; round++) {
         changed = false;
         candidates.forEach((steps, materialIndex) => {
-            if (materials[materialIndex].isResource) {
+            if (materialIndex === powerMaterialIndex) {
                 return;
             }
             var ranking = rankSteps(materialIndex, steps, plan, settings);
@@ -399,6 +422,9 @@ function buildCraftingTree(wantedMaterialIndex, quantity, planWithPower, setting
     var shareToCraft = (materialIndex, consumer) =>
         byproductShares.has(materialIndex) ? 1 - (byproductShares.get(materialIndex).get(consumer) || 0) : 1;
 
+    var isGatheredByHand = materialIndex =>
+        materials[materialIndex].isResource && plan.has(materialIndex) && plan.get(materialIndex).recipeIndex < 0;
+
     // Crafting steps for one unit, and what they take from the previous steps (loopDemand)
     function buildNode(materialIndex, previousMaterials) {
         var step = plan.get(materialIndex);
@@ -424,7 +450,7 @@ function buildCraftingTree(wantedMaterialIndex, quantity, planWithPower, setting
             if (isLoop) {
                 addLoopDemand(input.materialIndex, quantityToCraft);
             }
-            else if (!materials[input.materialIndex].isResource && quantityToCraft > calculationTolerance * inputQuantity) {
+            else if (!isGatheredByHand(input.materialIndex) && quantityToCraft > calculationTolerance * inputQuantity) {
                 var child = buildNode(input.materialIndex, branch);
                 scaleNode(child.node, quantityToCraft);
                 node.children.push(child.node);

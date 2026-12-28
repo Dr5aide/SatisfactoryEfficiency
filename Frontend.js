@@ -183,7 +183,7 @@ function getCraftingStepDetails(node) {
         return input.isLoop ? text + ' (loop)' : text;
     });
     var details = '<b>Output</b>: ' + outputs.join(', ') + '<br>'
-        + '<b>Input</b>: ' + inputs.join(', ') + '<br>'
+        + '<b>Input</b>: ' + (inputs.join(', ') || '-') + '<br>'
         + '<b>Machines</b>: ' + roundTo2Decimals(numberOfMachines) + 'x ' + machine.name + '<br>'
         + '<b>Power</b>: ' + roundTo2Decimals(numberOfMachines * machine.powerConsumption_mw) + 'MW<br>';
     if (!node.isPossible) {

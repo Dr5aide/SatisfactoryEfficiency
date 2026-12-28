@@ -15,9 +15,44 @@ function addFicsitCouponRecipes() {
 	}
 }
 
+// Extraction recipes have no input. The amounts are per minute on nodes with normal purity.
+// Machines with the same node type compete for the same nodes, so a slower one wastes a part of the node.
+function createExtractionRecipe(materialName, machineName, nodeType, tier, amountPerMinute) {
+	return {
+		name: materialName + " (" + machineName + ")",
+		tier: tier,
+		output: [getMaterialIndexByName(materialName)],
+		outputQuantity: [amountPerMinute],
+		input: [],
+		inputQuantity: [],
+		machine: getMachineIndexbyName(machineName),
+		craftingTime_s: 60,
+		nodeType: nodeType,
+		secondaryOutputAllowed: true
+	};
+}
+
+function createMinerRecipes() {
+	const ores = ["Limestone", "Iron Ore", "Copper Ore", "Caterium Ore", "Coal", "Raw Quartz", "Sulfur", "Bauxite", "SAM", "Uranium"];
+	return ores.flatMap(ore => [
+		createExtractionRecipe(ore, "Miner Mk.1", "Ore node", 0, 60),
+		createExtractionRecipe(ore, "Miner Mk.2", "Ore node", 4, 120),
+		createExtractionRecipe(ore, "Miner Mk.3", "Ore node", 8, 240)
+	]);
+}
+
 // Refering to Update 1.0
 const recipes =
 	[
+		// Resource extraction
+		...createMinerRecipes(),
+		createExtractionRecipe("Water", "Water Extractor", "Water surface", 3, 120),
+		createExtractionRecipe("Crude Oil", "Oil Extractor", "Oil node", 5, 120),
+		// Resource wells with 6 normal satellite nodes
+		createExtractionRecipe("Water", "Resource Well Pressurizer", "Resource well", 8, 360),
+		createExtractionRecipe("Crude Oil", "Resource Well Pressurizer", "Resource well", 8, 360),
+		createExtractionRecipe("Nitrogen Gas", "Resource Well Pressurizer", "Resource well", 8, 360),
+		createExtractionRecipe("Excited Photonic Matter", "Converter (low-energy)", "None", 9, 200),
 		// Ingots
 		{
 			name: "Iron Ingot",

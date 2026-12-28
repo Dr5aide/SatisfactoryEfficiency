@@ -36,7 +36,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 1,
             relativeNeed: 0
@@ -47,7 +46,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 2,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 116.5,
             // relative need is determined through trial and error
             relativeNeed: 0.3
@@ -57,7 +55,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 1,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 153.5,
             relativeNeed: 0.58
         },
@@ -66,7 +63,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 3,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 61.5,
             relativeNeed: 0.65
         },
@@ -75,7 +71,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 7,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 25,
             relativeNeed: 0.185
         },
@@ -84,7 +79,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 3,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 70.5,
             relativeNeed: 0.6
         },
@@ -93,7 +87,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 15,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 18,
             relativeNeed: 0.25
         },
@@ -102,7 +95,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 11,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 20.5,
             relativeNeed: 0.14
         },
@@ -111,7 +103,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 8,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 22.5,
             relativeNeed: 0.3
         },
@@ -120,7 +111,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 3.5,
             relativeNeed: 0.1
         },
@@ -129,7 +119,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 35,
-            megaJouleToExtract: 5,
             relativeNodeAmount: 17,
             relativeNeed: 0.05
         },
@@ -225,7 +214,6 @@ const materials =
             tier: 3,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 10,
             //Dummy
             relativeNodeAmount: 10000,
             relativeNeed: 1
@@ -235,7 +223,6 @@ const materials =
             tier: 5,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 20,
             //Impure: 10 Normal: 12 Pure: 8
             relativeNodeAmount: 33,
             relativeNeed: 0.495
@@ -293,8 +280,6 @@ const materials =
             name: "Nitrogen Gas",
             tier: 8,
             isResource: true,
-            // megawatt (150) / output (6*60/min) * 60[seconds/min]
-            megaJouleToExtract: 25,
             //Impure: 2 Normal: 7 Pure: 36
             relativeNodeAmount: 80,
             relativeNeed: 0.15
@@ -321,8 +306,6 @@ const materials =
             name: "Excited Photonic Matter",
             tier: 9,
             isResource: true,
-            // megawatt (250) / output (200/min) * 60[seconds/min]
-            megaJouleToExtract: 75,
             //Infinite "Notes"
             relativeNodeAmount: 10000,
             relativeNeed: 1
@@ -657,7 +640,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 3,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 1,
             relativeNeed: 1
@@ -667,7 +649,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 10,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 0.1,
             relativeNeed: 1
@@ -677,7 +658,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 10,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 1,
             relativeNeed: 1
@@ -687,7 +667,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 30,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 1,
             relativeNeed: 1
@@ -930,7 +909,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 0.1,
             relativeNeed: 1
@@ -940,7 +918,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 0.05,
             relativeNeed: 1
@@ -950,7 +927,6 @@ const materials =
             tier: 0,
             isResource: true,
             ficsitCouponValue: 0,
-            megaJouleToExtract: 0,
             //Dummy
             relativeNodeAmount: 0.02,
             relativeNeed: 1

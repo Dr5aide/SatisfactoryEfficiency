@@ -10,6 +10,31 @@ function getMachineIndexbyName(nameToLookUp) {
 
 const machines =
     [
+        // Resource extraction
+        {
+            name: "Miner Mk.1",
+            powerConsumption_mw: 5
+        },
+        {
+            name: "Miner Mk.2",
+            powerConsumption_mw: 15
+        },
+        {
+            name: "Miner Mk.3",
+            powerConsumption_mw: 45
+        },
+        {
+            name: "Water Extractor",
+            powerConsumption_mw: 20
+        },
+        {
+            name: "Oil Extractor",
+            powerConsumption_mw: 40
+        },
+        {
+            name: "Resource Well Pressurizer",
+            powerConsumption_mw: 150
+        },
         // Tier 0
         {
             name: "Smeltery",
@@ -78,6 +103,11 @@ const machines =
             powerConsumption_mw: 0//-2500
         },
         // Tier 9
+        {
+            // Average for Excited Photonic Matter
+            name: "Converter (low-energy)",
+            powerConsumption_mw: 250
+        },
         {
             name: "Converter",
             powerConsumption_mw: 300
