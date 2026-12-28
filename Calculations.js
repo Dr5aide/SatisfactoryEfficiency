@@ -121,6 +121,10 @@ function collectSupplyChain(plan, startMaterialIndeces) {
     return supplyChain;
 }
 
+function collectSupplyChainOfStep(plan, step) {
+    return collectSupplyChain(plan, step.inputs.map(input => input.materialIndex));
+}
+
 // Solves the linear equations matrix * x = vector, returns null if there is no clear solution
 function solveLinearEquations(matrix, vector) {
     var size = vector.length;
@@ -158,10 +162,7 @@ function solveLinearEquations(matrix, vector) {
 
 // Balances the production of one unit of the wanted material.
 // Returns null if this isn't possible, e.g. if a loop consumes everything it produces (packaging <-> unpackaging).
-// Returns else {
-//     produced:       Map materialIndex -> quantity made by its own step
-//     byproductShare: Map materialIndex -> share (0 to 1) of the demand that is covered by byproducts
-// }
+// Returns else a Map: materialIndex -> quantity made by its own step
 function calculateProduction(wantedMaterialIndex, plan, settings) {
     var chain = [...collectSupplyChain(plan, [wantedMaterialIndex])];
     if (chain.some(materialIndex => !plan.has(materialIndex))) {
@@ -178,8 +179,7 @@ function calculateProduction(wantedMaterialIndex, plan, settings) {
             consumption[position.get(input.materialIndex)][j] += input.quantity / outputQuantity;
         });
         if (step.outputs.length > 1) {
-            var usableFor = settings.considerByproducts ? position
-                : collectSupplyChain(plan, step.inputs.map(input => input.materialIndex));
+            var usableFor = settings.considerByproducts ? position : collectSupplyChainOfStep(plan, step);
             step.outputs.forEach(output => {
                 if (output.materialIndex !== materialIndex && usableFor.has(output.materialIndex)) {
                     byproducts[position.get(output.materialIndex)][j] += output.quantity / outputQuantity;
@@ -223,11 +223,7 @@ function balanceProduction(chain, wanted, consumption, byproducts, isProduced) {
             }
         }
         if (!changed) {
-            return {
-                produced: new Map(chain.map((materialIndex, i) => [materialIndex, Math.max(produced[i], 0)])),
-                byproductShare: new Map(chain.map((materialIndex, i) =>
-                    [materialIndex, demand[i] > 0 ? Math.min(supply[i] / demand[i], 1) : 0]))
-            };
+            return new Map(chain.map((materialIndex, i) => [materialIndex, Math.max(produced[i], 0)]));
         }
     }
     return null;
@@ -236,7 +232,7 @@ function balanceProduction(chain, wanted, consumption, byproducts, isProduced) {
 // Resources per unit of the wanted material
 function getResourceCosts(production) {
     var costs = [];
-    production.produced.forEach((quantity, materialIndex) => {
+    production.forEach((quantity, materialIndex) => {
         if (materials[materialIndex].isResource && materialIndex !== powerMaterialIndex && quantity > 0) {
             costs.push({ materialIndex: materialIndex, quantity: quantity });
         }
@@ -336,6 +332,56 @@ function rankRecipes(wantedMaterialIndex, settings) {
 // Crafting tree
 // ---------------------------------------------------------------------------------------------
 
+const noConsumer = -1; // the wanted material itself isn't consumed by a crafting step
+
+// Which share (0 to 1) of an input is covered by byproducts: Map materialIndex -> Map consumer -> share
+// A consumer is the materialIndex of the step that needs the input.
+function getByproductShares(wantedMaterialIndex, plan, production, settings) {
+    var demands = new Map([[wantedMaterialIndex, new Map([[noConsumer, 1]])]]);
+    var byproducts = [];
+    production.forEach((quantity, materialIndex) => {
+        var step = plan.get(materialIndex);
+        var crafts = quantity / getQuantityOf(step.outputs, materialIndex);
+        step.inputs.forEach(input => {
+            if (!demands.has(input.materialIndex)) {
+                demands.set(input.materialIndex, new Map());
+            }
+            demands.get(input.materialIndex).set(materialIndex, input.quantity * crafts);
+        });
+        if (step.outputs.length > 1) {
+            var supplyChain = collectSupplyChainOfStep(plan, step);
+            step.outputs.filter(output => output.materialIndex !== materialIndex).forEach(output => {
+                if (settings.considerByproducts || supplyChain.has(output.materialIndex)) {
+                    byproducts.push({
+                        materialIndex: output.materialIndex, quantity: output.quantity * crafts,
+                        isConsumer: consumer => settings.considerByproducts || consumer === materialIndex || supplyChain.has(consumer)
+                    });
+                }
+            });
+        }
+    });
+    var uncovered = new Map([...demands].map(([materialIndex, consumers]) => [materialIndex, new Map(consumers)]));
+    var cover = (byproduct, isConsumer) => {
+        var consumers = uncovered.get(byproduct.materialIndex) || new Map();
+        var total = 0;
+        consumers.forEach((quantity, consumer) => { total += isConsumer(consumer) ? quantity : 0; });
+        if (total > 0) {
+            var share = Math.min(byproduct.quantity / total, 1);
+            consumers.forEach((quantity, consumer) => {
+                if (isConsumer(consumer)) {
+                    consumers.set(consumer, quantity * (1 - share));
+                }
+            });
+            byproduct.quantity -= share * total;
+        }
+    };
+    // First the supply chain of the recipe itself, only what is left there can be used by other steps
+    byproducts.forEach(byproduct => cover(byproduct, byproduct.isConsumer));
+    byproducts.forEach(byproduct => cover(byproduct, () => true));
+    return new Map([...demands].map(([materialIndex, consumers]) => [materialIndex, new Map([...consumers].map(
+        ([consumer, quantity]) => [consumer, quantity > 0 ? 1 - uncovered.get(materialIndex).get(consumer) / quantity : 0]))]));
+}
+
 // Splits the production of the wanted material into a tree of crafting steps:
 // {
 //     materialIndex, recipeIndex, craftsPerMinute,
@@ -344,8 +390,14 @@ function rankRecipes(wantedMaterialIndex, settings) {
 //     children: []   // crafting steps of the inputs
 // }
 // An input with isLoop is taken from a previous step of the same branch, which crafts accordingly more.
-function buildCraftingTree(wantedMaterialIndex, quantity, plan, production) {
-    var shareToCraft = materialIndex => production ? 1 - production.byproductShare.get(materialIndex) : 1;
+// The tree only shows the steps for the wanted material and not the ones for the needed power.
+function buildCraftingTree(wantedMaterialIndex, quantity, planWithPower, settings) {
+    var plan = new Map([...planWithPower].map(([materialIndex, step]) =>
+        [materialIndex, { ...step, inputs: step.inputs.filter(input => input.materialIndex !== powerMaterialIndex) }]));
+    var production = calculateProduction(wantedMaterialIndex, plan, settings);
+    var byproductShares = production ? getByproductShares(wantedMaterialIndex, plan, production, settings) : new Map();
+    var shareToCraft = (materialIndex, consumer) =>
+        byproductShares.has(materialIndex) ? 1 - (byproductShares.get(materialIndex).get(consumer) || 0) : 1;
 
     // Crafting steps for one unit, and what they take from the previous steps (loopDemand)
     function buildNode(materialIndex, previousMaterials) {
@@ -362,11 +414,8 @@ function buildCraftingTree(wantedMaterialIndex, quantity, plan, production) {
         var branch = [...previousMaterials, materialIndex];
         node.craftsPerMinute = 1 / getQuantityOf(step.outputs, materialIndex);
         step.inputs.forEach(input => {
-            if (input.materialIndex === powerMaterialIndex) {
-                return;
-            }
             var inputQuantity = input.quantity * node.craftsPerMinute;
-            var quantityToCraft = inputQuantity * shareToCraft(input.materialIndex);
+            var quantityToCraft = inputQuantity * shareToCraft(input.materialIndex, materialIndex);
             var isLoop = branch.includes(input.materialIndex);
             node.inputs.push({
                 materialIndex: input.materialIndex, quantity: inputQuantity,
@@ -406,7 +455,7 @@ function buildCraftingTree(wantedMaterialIndex, quantity, plan, production) {
     }
 
     var tree = buildNode(wantedMaterialIndex, []).node;
-    scaleNode(tree, quantity * shareToCraft(wantedMaterialIndex));
+    scaleNode(tree, quantity * shareToCraft(wantedMaterialIndex, noConsumer));
     return tree;
 }
 
@@ -434,6 +483,6 @@ function calculateCrafting(wantedMaterialIndex, quantity, selectedRanks, setting
         rankings: rankings,
         isPossible: production !== null,
         neededResources: neededResources,
-        tree: buildCraftingTree(wantedMaterialIndex, quantity, plan, production)
+        tree: buildCraftingTree(wantedMaterialIndex, quantity, plan, settings)
     };
 }

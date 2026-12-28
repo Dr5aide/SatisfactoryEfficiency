@@ -15,7 +15,7 @@ var availableResources = getAvailableResourceIndeces();
 var neededResourcesAmounts = [];
 //
 var keepInLineWithFollowingCraftingSteps = false;
-var considerByproductAsInput = false;
+var considerByproductAsInput = true;
 var considerPowerCost = true;
 var maxCraftingTreeColumn = 0;
 
