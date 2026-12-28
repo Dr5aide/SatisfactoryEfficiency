@@ -410,7 +410,7 @@ function getByproductShares(wantedMaterialIndex, plan, production, settings) {
 //     materialIndex, recipeIndex, craftsPerMinute,
 //     isPossible,    // false: this step is part of a loop that consumes everything it produces
 //     inputs: [{ materialIndex, quantity, byproductQuantity, isLoop }],
-//     children: []   // crafting steps of the inputs
+//     children: []   // crafting steps of the inputs, longest production chain first
 // }
 // An input with isLoop is taken from a previous step of the same branch, which crafts accordingly more.
 // The tree only shows the steps for the wanted material and not the ones for the needed power.
@@ -482,11 +482,23 @@ function buildCraftingTree(wantedMaterialIndex, quantity, planWithPower, setting
 
     var tree = buildNode(wantedMaterialIndex, []).node;
     scaleNode(tree, quantity * shareToCraft(wantedMaterialIndex, noConsumer));
+    sortByChainLength(tree);
     return tree;
 }
 
 function getTreeDepth(node) {
     return 1 + Math.max(0, ...node.children.map(getTreeDepth));
+}
+
+function getNumberOfSteps(node) {
+    return 1 + node.children.reduce((sum, child) => sum + getNumberOfSteps(child), 0);
+}
+
+// The ingredient with the longest production chain comes first, for the same length the one with more steps in total.
+// This way the first row of the table shows the longest chain in one line.
+function sortByChainLength(node) {
+    node.children.forEach(sortByChainLength);
+    node.children.sort((a, b) => getTreeDepth(b) - getTreeDepth(a) || getNumberOfSteps(b) - getNumberOfSteps(a));
 }
 
 // ---------------------------------------------------------------------------------------------
